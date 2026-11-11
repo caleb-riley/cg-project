@@ -25,32 +25,83 @@
         <div class="rounded-outline vlist">
             <h2># Interactive Aid</h2>
 
-            <p>Objective function:</p>
+            <details open>
+                <summary>Inputs</summary>
 
-            <input id="objective-function" type="text" placeholder="Enter objective">
+                <div class="vlist" style="margin-top: 10px;">
+                    <p>Objective function:</p>
 
-            <p>Constraints:</p>
+                    <input id="objective-function" type="text" placeholder="Enter objective">
 
-            <div class="vlist">
-                <div id="constraint-container" class="vlist" style="display: none;"></div>
+                    <p>Constraints:</p>
 
-                <div class="hlist">
-                    <button id="add-constraint" style="background-color: green;">Add constraint</button>
-                    <button id="delete-constraint" style="background-color: rgb(151, 0, 0);">Delete constraint</button>
-                    <button id="solve-system" style="background-color: blue;">Solve system</button>
+                    <div class="vlist">
+                        <div id="constraint-container" class="vlist" style="display: none;"></div>
+
+                        <div class="hlist">
+                            <button id="add-constraint" style="background-color: green;">Add constraint</button>
+                            <button id="delete-constraint" style="background-color: rgb(151, 0, 0);">Delete constraint</button>
+                            <button id="solve-system" style="background-color: blue;">Solve system</button>
+                        </div>
+                    </div>
+
+                    <p id="input-error" style="display: none; color: red;"></p>
                 </div>
+            </details>
+
+            <details id="tableau-section" open style="display: none;">
+                <summary>Tableau</summary>
+
+                <div class="vlist" style="margin-top: 10px;">
+                    <table id="tableau-table"></table>
+
+                    <div id="playback-controls" class="hlist" style="display: none; align-items: center;">
+                        <button id="step-backward" style="background-color: gray;">Step back</button>
+                        <button id="toggle-playback" style="background-color: gray;">Play</button>
+                        <button id="step-forward" style="background-color: gray;">Step forward</button>
+
+                        <label for="speed-slider">Speed:</label>
+                        <input id="speed-slider" type="range" min="1" max="60">
+                        <span id="speed-label"></span>
+
+                        <label for="seek-slider">Seek:</label>
+                        <input id="seek-slider" type="range" min="0" max="0" value="0">
+                        <span id="step-counter"></span>
+                    </div>
+
+                    <p id="execution-label" style="display: none;"></p>
+
+                    <p id="solution-content" style="display: none;"></p>
+                </div>
+            </details>
+
+            <div id="graph-panel" style="display: none;">
+                <details open>
+                    <summary>Solution graph</summary>
+
+                    <div class="vlist" style="margin-top: 10px;">
+                        <div class="hlist" style="align-items: center;">
+                            <label for="horizontal-variable">Horizontal axis:</label>
+                            <select id="horizontal-variable"></select>
+
+                            <label for="vertical-variable">Vertical axis:</label>
+                            <select id="vertical-variable"></select>
+
+                            <button id="swap-variables" style="background-color: gray;">Swap</button>
+                        </div>
+
+                        <svg id="solution-graph"></svg>
+
+                        <div id="graph-legend" class="vlist"></div>
+                    </div>
+                </details>
             </div>
 
-            <p>Tableau:</p>
+            <details open>
+                <summary>Pseudocode</summary>
 
-            <table id="tableau-table">
-            </table>
-
-            <p id="solution-content" style="display: none;"></p>
-
-            <p>Psuodocode:</p>
-
-            <pre id="pseudocode-container" class="code"></pre>
+                <pre id="pseudocode-container" class="code" style="margin-top: 10px;"></pre>
+            </details>
         </div>
 
         <div class="rounded-outline vlist">

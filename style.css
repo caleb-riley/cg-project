@@ -41,7 +41,9 @@ ul {
     padding-left: 20px;
 }
 
-input {
+input,
+select,
+option {
     color: black;
 }
 
@@ -108,4 +110,9 @@ td {
     border: 1px solid white;
     text-align: center;
     width: 10px;
+    transition: all 0.2s;
+}
+
+summary {
+    font-size: 1.2em;
 }

@@ -1,6 +1,6 @@
-export const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+import { createInitialExecutionState, computeEventDiffs, applyDiff, revertDiff } from "./state.js";
 
-const EVENT_DURATION = 0.1;
+export const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
 const highlightLine = (lineNumber) => {
     document.querySelectorAll(".code-line.active").forEach(e => e.classList.remove("active"));
@@ -12,65 +12,6 @@ const roundToPlace = (number, place) => {
     const factor = Math.pow(10, place);
 
     return Math.round(number * factor) / factor;
-};
-
-const highlightValueChange = async (cellElement, newValue, duration) => {
-    const originalBackgroundColor = cellElement.style.backgroundColor;
-    const originalTextColor = cellElement.style.color;
-
-    cellElement.style.backgroundColor = "yellow";
-    cellElement.style.color = "black";
-
-    await sleep(duration / 2);
-
-    cellElement.innerText = roundToPlace(newValue, 3).toString();
-
-    await sleep(duration / 2);
-
-    cellElement.style.backgroundColor = originalBackgroundColor;
-    cellElement.style.color = originalTextColor;
-};
-
-const highlightCell = async (cellElement, backgroundColor, textColor, duration) => {
-    const originalBackgroundColor = cellElement.style.backgroundColor;
-    const originalTextColor = cellElement.style.color;
-
-    cellElement.style.backgroundColor = backgroundColor;
-    cellElement.style.color = textColor;
-
-    await sleep(duration);
-
-    cellElement.style.backgroundColor = originalBackgroundColor;
-    cellElement.style.color = originalTextColor;
-};
-
-const highlightCellComparison = async (cellElement1, cellElement2, backgroundColor, textColor, duration) => {
-    const originalBackgroundColor1 = cellElement1.style.backgroundColor;
-    const originalTextColor1 = cellElement1.style.color;
-    const originalBackgroundColor2 = cellElement2.style.backgroundColor;
-    const originalTextColor2 = cellElement2.style.color;
-
-    cellElement1.style.backgroundColor = backgroundColor;
-    cellElement1.style.color = textColor;
-    cellElement2.style.backgroundColor = backgroundColor;
-    cellElement2.style.color = textColor;
-
-    await sleep(duration);
-
-    cellElement1.style.backgroundColor = originalBackgroundColor1;
-    cellElement1.style.color = originalTextColor1;
-    cellElement2.style.backgroundColor = originalBackgroundColor2;
-    cellElement2.style.color = originalTextColor2;
-};
-
-const getCellElement = (tableau, rowIndex, columnIndex) => {
-    if (rowIndex < 0)
-        rowIndex += tableau.length;
-
-    if (columnIndex < 0)
-        columnIndex += tableau[0].length;
-
-    return document.getElementById(`cell-${rowIndex}-${columnIndex}`);
 };
 
 export const populateTableauElement = (tableau, sortedVariables) => {
@@ -109,25 +50,205 @@ export const populateTableauElement = (tableau, sortedVariables) => {
     }
 };
 
-export const visualizeEvents = async (tableau, visualizationEvents) => {
-    for (const event of visualizationEvents) {
-        if (event.type === "set") {
-            const cellElement = getCellElement(tableau, event.row, event.column);
+const DEFAULT_STEPS_PER_SECOND = 10;
 
-            await highlightValueChange(cellElement, event.value, EVENT_DURATION);
-        } else if (event.type === "check") {
-            const cellElement = getCellElement(tableau, event.row, event.column);
+class Visualizer {
+    constructor(initialState, diffs, stepsPerSecond, onStateChange) {
+        this.state = initialState;
+        this.diffs = diffs;
+        this.position = 0;
+        this.isPlaying = false;
+        this.stepsPerSecond = stepsPerSecond;
+        this.playbackId = 0;
+        this.onStateChange = onStateChange;
+    }
 
-            await highlightCell(cellElement, "#c64d02", "white", EVENT_DURATION);
-        } else if (event.type === "compare") {
-            const cellElement1 = getCellElement(tableau, event.row1, event.column1);
-            const cellElement2 = getCellElement(tableau, event.row2, event.column2);
+    isAtEnd() {
+        return this.position === this.diffs.length;
+    }
 
-            await highlightCellComparison(cellElement1, cellElement2, "#007e17", "white", EVENT_DURATION);
-        } else if (event.type === "code") {
-            highlightLine(event.line);
+    applyNextDiff() {
+        applyDiff(this.state, this.diffs[this.position]);
 
-            await sleep(EVENT_DURATION);
+        this.position += 1;
+    }
+
+    revertPreviousDiff() {
+        this.position -= 1;
+
+        revertDiff(this.state, this.diffs[this.position]);
+    }
+
+    stepForward() {
+        this.pause();
+
+        if (this.isAtEnd())
+            return;
+
+        this.applyNextDiff();
+        this.onStateChange();
+    }
+
+    stepBackward() {
+        this.pause();
+
+        if (this.position === 0)
+            return;
+
+        this.revertPreviousDiff();
+        this.onStateChange();
+    }
+
+    seekTo(targetPosition) {
+        this.pause();
+
+        targetPosition = Math.max(0, Math.min(this.diffs.length, targetPosition));
+
+        while (this.position < targetPosition)
+            this.applyNextDiff();
+
+        while (this.position > targetPosition)
+            this.revertPreviousDiff();
+
+        this.onStateChange();
+    }
+
+    pause() {
+        if (!this.isPlaying)
+            return;
+
+        this.isPlaying = false;
+        this.playbackId += 1;
+
+        this.onStateChange();
+    }
+
+    async play() {
+        if (this.isPlaying)
+            return;
+
+        if (this.isAtEnd())
+            this.seekTo(0);
+
+        this.isPlaying = true;
+        this.playbackId += 1;
+
+        const playbackId = this.playbackId;
+
+        this.onStateChange();
+
+        while (!this.isAtEnd()) {
+            await sleep(1 / this.stepsPerSecond);
+
+            if (playbackId !== this.playbackId)
+                return;
+
+            this.applyNextDiff();
+            this.onStateChange();
+        }
+
+        this.isPlaying = false;
+
+        this.onStateChange();
+    }
+
+    togglePlayback() {
+        if (this.isPlaying)
+            this.pause();
+        else
+            this.play();
+    }
+}
+
+let activeVisualizer = undefined;
+
+const renderVisualizerState = (visualizer) => {
+    const executionLabel = document.getElementById("execution-label");
+    const togglePlaybackButton = document.getElementById("toggle-playback");
+    const seekSlider = document.getElementById("seek-slider");
+    const stepCounter = document.getElementById("step-counter");
+
+    const stateTableau = visualizer.state.tableau;
+
+    for (let rowIndex = 0; rowIndex < stateTableau.length; rowIndex++) {
+        for (let columnIndex = 0; columnIndex < stateTableau[rowIndex].length; columnIndex++) {
+            const cellState = stateTableau[rowIndex][columnIndex];
+            const cellElement = document.getElementById(`cell-${rowIndex}-${columnIndex}`);
+
+            cellElement.innerText = roundToPlace(cellState.value, 3).toString();
+            cellElement.style.backgroundColor = cellState.backgroundColor;
+            cellElement.style.color = cellState.textColor;
         }
     }
+
+    highlightLine(visualizer.state.line);
+
+    executionLabel.innerText = `Step: ${visualizer.state.text}`;
+
+    seekSlider.max = visualizer.diffs.length;
+    seekSlider.value = visualizer.position;
+
+    stepCounter.innerText = `${visualizer.position} / ${visualizer.diffs.length}`;
+    togglePlaybackButton.innerText = visualizer.isPlaying ? "Pause" : "Play";
+};
+
+export const stopVisualization = () => {
+    if (activeVisualizer === undefined)
+        return;
+
+    activeVisualizer.pause();
+    activeVisualizer = undefined;
+
+    document.getElementById("playback-controls").style.display = "none";
+    document.getElementById("execution-label").style.display = "none";
+
+    highlightLine(undefined);
+};
+
+export const bindPlaybackControls = () => {
+    const stepBackwardButton = document.getElementById("step-backward");
+    const togglePlaybackButton = document.getElementById("toggle-playback");
+    const stepForwardButton = document.getElementById("step-forward");
+    const speedSlider = document.getElementById("speed-slider");
+    const speedLabel = document.getElementById("speed-label");
+    const seekSlider = document.getElementById("seek-slider");
+
+    speedSlider.value = DEFAULT_STEPS_PER_SECOND;
+    speedLabel.innerText = `${DEFAULT_STEPS_PER_SECOND} steps/s`;
+
+    stepBackwardButton.addEventListener("click", () => activeVisualizer?.stepBackward());
+    togglePlaybackButton.addEventListener("click", () => activeVisualizer?.togglePlayback());
+    stepForwardButton.addEventListener("click", () => activeVisualizer?.stepForward());
+
+    speedSlider.addEventListener("input", () => {
+        const stepsPerSecond = Number(speedSlider.value);
+
+        speedLabel.innerText = `${stepsPerSecond} steps/s`;
+
+        if (activeVisualizer !== undefined)
+            activeVisualizer.stepsPerSecond = stepsPerSecond;
+    });
+
+    seekSlider.addEventListener("input", () => activeVisualizer?.seekTo(Number(seekSlider.value)));
+};
+
+export const visualizeEvents = (visualizationEvents, dimensions, onCompletionChange) => {
+    stopVisualization();
+
+    const speedSlider = document.getElementById("speed-slider");
+
+    const diffs = computeEventDiffs(visualizationEvents, dimensions);
+    const initialState = createInitialExecutionState(dimensions);
+
+    const visualizer = new Visualizer(initialState, diffs, Number(speedSlider.value), () => {
+        renderVisualizerState(visualizer);
+        onCompletionChange(visualizer.isAtEnd());
+    });
+
+    activeVisualizer = visualizer;
+
+    document.getElementById("playback-controls").style.display = "flex";
+    document.getElementById("execution-label").style.display = "block";
+
+    visualizer.play();
 };

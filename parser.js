@@ -4,12 +4,16 @@ const isDigit = (str) => /^\d$/.test(str);
 
 export class Parser {
     constructor(text) {
-        this.text = text;
+        this.text = text.replace(/\s+/g, "");
         this.position = 0;
     }
 
     currentChar() {
         return this.text.charAt(this.position);
+    }
+
+    isAtEnd() {
+        return this.position === this.text.length;
     }
 
     parseNumber() {
@@ -29,6 +33,18 @@ export class Parser {
         if (this.position - start == 0)
             return undefined;
 
+        if (this.currentChar() === ".") {
+            this.position += 1;
+
+            const fractionStart = this.position;
+
+            while (this.position < this.text.length && isDigit(this.currentChar()))
+                this.position += 1;
+
+            if (this.position - fractionStart === 0)
+                return undefined;
+        }
+
         let value = Number.parseFloat(this.text.slice(start, this.position));
 
         if (isNegative)
@@ -38,13 +54,13 @@ export class Parser {
     }
 
     parseVariable() {
+        if (!isAlphabetic(this.currentChar()))
+            return undefined;
+
         const start = this.position;
 
-        while (this.position < this.text.length && isAlphabetic(this.currentChar()) || isDigit(this.currentChar()))
+        while (this.position < this.text.length && (isAlphabetic(this.currentChar()) || isDigit(this.currentChar())))
             this.position += 1;
-
-        if (this.position - start === 0)
-            return undefined;
 
         return this.text.slice(start, this.position);
     }
@@ -52,13 +68,21 @@ export class Parser {
     parseTerm() {
         let coefficient = 1.0;
 
-        if (this.currentChar() === "-" || isDigit(this.currentChar())) {
-            coefficient = this.parseNumber();
+        if (this.currentChar() === "-") {
+            coefficient = -1.0;
 
-            if (coefficient === undefined)
+            this.position += 1;
+        }
+
+        if (isDigit(this.currentChar())) {
+            const number = this.parseNumber();
+
+            if (number === undefined || this.currentChar() !== "*")
                 return undefined;
 
             this.position += 1;
+
+            coefficient *= number;
         }
 
         const variable = this.parseVariable();
@@ -111,7 +135,7 @@ export class Parser {
 
         const constant = this.parseNumber();
 
-        if (constant === undefined)
+        if (constant === undefined || !this.isAtEnd())
             return undefined;
 
         return { expression, constant };
