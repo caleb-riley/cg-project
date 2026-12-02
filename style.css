@@ -54,6 +54,11 @@ input {
     width: max-content;
 }
 
+input[type="text"] {
+    field-sizing: content;
+    min-width: 20ch;
+}
+
 input,
 td,
 .code-line {

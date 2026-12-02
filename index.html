@@ -43,6 +43,16 @@
                             <button id="delete-constraint" style="background-color: rgb(151, 0, 0);">Delete constraint</button>
                             <button id="solve-system" style="background-color: blue;">Solve system</button>
                         </div>
+
+                        <div class="hlist" style="align-items: center;">
+                            <label for="variable-count">Variables:</label>
+                            <input id="variable-count" type="number" min="2" max="9" value="4">
+
+                            <label for="constraint-count">Constraints:</label>
+                            <input id="constraint-count" type="number" min="1" max="8" value="4">
+
+                            <button id="generate-system" style="background-color: purple;">Generate random</button>
+                        </div>
                     </div>
 
                     <p id="input-error" style="display: none; color: red;"></p>

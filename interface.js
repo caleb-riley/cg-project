@@ -2,6 +2,7 @@ import { Parser } from "./parser.js";
 import { createEmptyTableau, buildFilledTableau, solveSystem } from "./solver.js";
 import { populateTableauElement, visualizeEvents, stopVisualization, bindPlaybackControls } from "./visualization.js";
 import { setupSolutionGraph, setSolutionGraphVisible, bindGraphControls } from "./graph.js";
+import { generateRandomSystem, MIN_VARIABLE_COUNT, MAX_VARIABLE_COUNT, MIN_CONSTRAINT_COUNT, MAX_CONSTRAINT_COUNT } from "./generator.js";
 
 const INITIAL_OBJECTIVE = "5*x1+4*x2+3*x3+7*x4";
 
@@ -87,6 +88,42 @@ const populateInitialInputs = () => {
     }
 };
 
+const readCountInput = (countInput, min, max) => {
+    const count = Number.parseInt(countInput.value);
+
+    if (Number.isNaN(count))
+        return min;
+
+    return Math.min(Math.max(count, min), max);
+};
+
+const onGenerateSystemClicked = () => {
+    const objectiveFunctionInput = document.getElementById("objective-function");
+    const constraintContainer = document.getElementById("constraint-container");
+    const variableCountInput = document.getElementById("variable-count");
+    const constraintCountInput = document.getElementById("constraint-count");
+
+    const variableCount = readCountInput(variableCountInput, MIN_VARIABLE_COUNT, MAX_VARIABLE_COUNT);
+    const constraintCount = readCountInput(constraintCountInput, MIN_CONSTRAINT_COUNT, MAX_CONSTRAINT_COUNT);
+
+    variableCountInput.value = variableCount;
+    constraintCountInput.value = constraintCount;
+
+    const { objectiveFunction, constraints } = generateRandomSystem(variableCount, constraintCount);
+
+    objectiveFunctionInput.value = objectiveFunction;
+
+    while (constraintContainer.children.length > 0)
+        deleteConstraint(constraintContainer);
+
+    for (const constraint of constraints) {
+        const constraintElement = addConstraint(constraintContainer);
+        constraintElement.value = constraint;
+    }
+
+    document.getElementById("input-error").style.display = "none";
+};
+
 const onSolveSystemClicked = () => {
     const objectionFunctionInput = document.getElementById("objective-function");
     const constraintContainer = document.getElementById("constraint-container");
@@ -154,6 +191,7 @@ const onSolveSystemClicked = () => {
 
 export const bindInterfaceEvents = () => {
     const solveSystemButton = document.getElementById("solve-system");
+    const generateSystemButton = document.getElementById("generate-system");
 
     bindConstraintEvents();
     bindPlaybackControls();
@@ -161,4 +199,5 @@ export const bindInterfaceEvents = () => {
     populateInitialInputs();
 
     solveSystemButton.addEventListener("click", onSolveSystemClicked);
+    generateSystemButton.addEventListener("click", onGenerateSystemClicked);
 };
