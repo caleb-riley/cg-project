@@ -6,14 +6,18 @@
     border-style: none;
 }
 
-html {
+body {
+    background-color: #111;
+}
+
+.rounded-outline {
     background-color: #333;
 }
 
 .rounded-outline {
     padding: 10px;
     border-style: solid;
-    border-color: lime;
+    border-color: silver;
     border-radius: 10px;
 }
 
@@ -37,7 +41,8 @@ a:hover {
     color: #0ff;
 }
 
-ul {
+ul,
+ol {
     padding-left: 20px;
 }
 
